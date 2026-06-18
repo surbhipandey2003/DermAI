@@ -1,0 +1,1465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DermAI — Skin Analysis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+/* ── Reset & Variables ─────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:          #ffffff;
+  --surface:     #f8fafc;
+  --card:        #ffffff;
+  --border:      #e2e8f0;
+  --border-glow: #cbd5e1;
+  --text:        #0f172a; /* Dark Blue */
+  --muted:       #64748b;
+  --dim:         #f1f5f9;
+  
+  /* Swapped the neon green/teal for deep blues to match the light theme */
+  --teal:        #1d4ed8; 
+  --teal-dim:    #eff6ff;
+  --teal-mid:    #3b82f6;
+  
+  --amber:       #d97706;
+  --amber-dim:   #fef3c7;
+  --red:         #e11d48;
+  --red-dim:     #ffe4e6;
+  --green:       #16a34a;
+  --green-dim:   #dcfce7;
+  --purple:      #7c3aed;
+  
+  --r:           12px;
+  --r-lg:        20px;
+  --shadow:      0 8px 40px rgba(15, 23, 42, 0.08);
+  --glow-teal:   0 0 30px rgba(29, 78, 216, 0.15);
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  font-weight: 400;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── Background mesh ──────────────────────────────────────────────────────── */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 0;
+  background:
+    radial-gradient(ellipse 60% 40% at 10% 20%, rgba(29,78,216,0.04) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 60% at 90% 80%, rgba(124,58,237,0.03) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 30% at 50% 50%, rgba(29,78,216,0.02) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+
+
+/* ── Layout ───────────────────────────────────────────────────────────────── */
+.app {
+  position: relative; z-index: 1;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 0 20px 60px;
+}
+
+/* ── Header ───────────────────────────────────────────────────────────────── */
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 28px 0 20px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 48px;
+}
+
+.logo {
+  display: flex; align-items: center; gap: 12px;
+}
+
+.logo-mark {
+  width: 36px; height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--teal), var(--teal-mid));
+  display: grid; place-items: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px; font-weight: 500;
+  color: #ffffff; letter-spacing: -1px;
+}
+
+.logo-text {
+  font-family: 'DM Serif Display', serif;
+  font-size: 1.3rem;
+  color: var(--text);
+  letter-spacing: -0.02em;
+}
+
+.logo-text span { color: var(--teal); }
+
+.header-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 5px 12px;
+  border-radius: 999px;
+  letter-spacing: 0.05em;
+}
+
+/* ── Steps nav ────────────────────────────────────────────────────────────── */
+.steps-nav {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin-bottom: 40px;
+}
+
+.step-item {
+  display: flex; align-items: center; gap: 10px;
+  flex: 1;
+}
+
+.step-dot {
+  width: 28px; height: 28px; border-radius: 50%;
+  border: 2px solid var(--border);
+  display: grid; place-items: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  color: var(--muted);
+  transition: all 0.4s ease;
+  flex-shrink: 0;
+  background: var(--card);
+}
+
+.step-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted);
+  transition: color 0.4s ease;
+  white-space: nowrap;
+}
+
+.step-line {
+  flex: 1; height: 1px;
+  background: var(--border);
+  margin: 0 10px;
+  transition: background 0.4s ease;
+}
+
+.step-item.active .step-dot {
+  border-color: var(--teal);
+  background: var(--teal-dim);
+  color: var(--teal);
+  box-shadow: 0 0 16px rgba(29,78,216,0.2);
+}
+.step-item.active .step-label { color: var(--teal); }
+.step-item.done .step-dot {
+  border-color: var(--teal);
+  background: var(--teal);
+  color: #ffffff;
+}
+.step-item.done .step-label { color: var(--text); }
+.step-item.done + .step-line { background: var(--teal); }
+
+/* ── Panels ───────────────────────────────────────────────────────────────── */
+.panel {
+  display: none;
+  animation: fadeUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.panel.active { display: block; }
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Typography ───────────────────────────────────────────────────────────── */
+.panel-title {
+  font-family: 'DM Serif Display', serif;
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+
+.panel-title em {
+  font-style: italic;
+  color: var(--teal);
+}
+
+.panel-subtitle {
+  font-size: 0.95rem;
+  color: var(--muted);
+  line-height: 1.6;
+  margin-bottom: 32px;
+  max-width: 520px;
+}
+
+/* ── Upload Zone ──────────────────────────────────────────────────────────── */
+.upload-zone {
+  border: 2px dashed var(--border);
+  border-radius: var(--r-lg);
+  padding: 56px 32px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  background: var(--surface);
+  position: relative;
+  overflow: hidden;
+}
+
+.upload-zone::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: radial-gradient(circle at center, rgba(29,78,216,0.05) 0%, transparent 70%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.upload-zone:hover, .upload-zone.drag-over {
+  border-color: var(--teal);
+  background: rgba(29,78,216,0.03);
+  box-shadow: var(--glow-teal);
+}
+
+.upload-zone:hover::before, .upload-zone.drag-over::before { opacity: 1; }
+
+.upload-icon {
+  width: 64px; height: 64px;
+  margin: 0 auto 20px;
+  border-radius: 16px;
+  background: var(--teal-dim);
+  border: 1px solid rgba(29,78,216,0.1);
+  display: grid; place-items: center;
+}
+
+.upload-icon svg { width: 28px; height: 28px; stroke: var(--teal); }
+
+.upload-zone h3 {
+  font-size: 1.1rem; font-weight: 600;
+  margin-bottom: 8px; color: var(--text);
+}
+
+.upload-zone p {
+  font-size: 0.85rem; color: var(--muted);
+}
+
+.upload-zone p span {
+  color: var(--teal); font-weight: 500; cursor: pointer;
+}
+
+#file-input { display: none; }
+
+/* Image preview */
+.preview-wrap {
+  display: none;
+  margin-top: 28px;
+  border-radius: var(--r);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  position: relative;
+  box-shadow: var(--shadow);
+}
+
+.preview-wrap img {
+  width: 100%; max-height: 320px;
+  object-fit: cover; display: block;
+}
+
+.preview-overlay {
+  position: absolute; inset: 0;
+  background: linear-gradient(to top, rgba(255,255,255,0.95) 0%, transparent 70%);
+  display: flex; align-items: flex-end;
+  padding: 20px;
+}
+
+.preview-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem; color: var(--teal);
+  background: var(--teal-dim);
+  border: 1px solid rgba(29,78,216,0.2);
+  padding: 4px 10px; border-radius: 6px;
+}
+
+.preview-change {
+  margin-left: auto;
+  font-size: 0.75rem; color: var(--muted);
+  cursor: pointer; text-decoration: underline;
+}
+.preview-change:hover { color: var(--text); }
+
+/* ── Buttons ──────────────────────────────────────────────────────────────── */
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 13px 28px;
+  border-radius: var(--r);
+  border: none; cursor: pointer;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.9rem; font-weight: 600;
+  transition: all 0.25s ease;
+  text-decoration: none;
+}
+
+.btn-primary {
+  background: var(--teal);
+  color: #ffffff;
+  box-shadow: 0 4px 15px rgba(29,78,216,0.25);
+}
+.btn-primary:hover {
+  background: #1e40af;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(29,78,216,0.3);
+}
+.btn-primary:disabled {
+  background: var(--border);
+  color: var(--muted);
+  cursor: not-allowed;
+  transform: none; box-shadow: none;
+}
+
+.btn-ghost {
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.btn-ghost:hover {
+  border-color: var(--teal);
+  color: var(--teal);
+  background: var(--teal-dim);
+}
+
+.btn-actions {
+  display: flex; gap: 12px;
+  margin-top: 28px;
+  flex-wrap: wrap;
+}
+
+/* ── Questionnaire ────────────────────────────────────────────────────────── */
+.q-progress {
+  display: flex; align-items: center; gap: 16px;
+  margin-bottom: 36px;
+}
+
+.q-progress-bar {
+  flex: 1; height: 4px;
+  background: var(--dim); border-radius: 99px;
+  overflow: hidden;
+}
+
+.q-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--teal-mid), var(--teal));
+  border-radius: 99px;
+  transition: width 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.q-count {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem; color: var(--muted);
+  flex-shrink: 0;
+}
+
+.q-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 32px;
+  margin-bottom: 16px;
+  transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.03);
+}
+
+.q-number {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem; color: var(--teal);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+.q-text {
+  font-size: 1.05rem; font-weight: 500;
+  color: var(--text);
+  margin-bottom: 8px;
+  line-height: 1.4;
+}
+
+.q-note {
+  font-size: 0.85rem; color: var(--muted);
+  line-height: 1.5;
+  margin-bottom: 24px;
+}
+
+/* Boolean toggle */
+.toggle-group {
+  display: flex; gap: 10px;
+}
+
+.toggle-btn {
+  flex: 1; padding: 13px;
+  border-radius: var(--r);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.9rem; font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-align: center;
+}
+
+.toggle-btn:hover { border-color: var(--teal); color: var(--teal); }
+
+.toggle-btn.selected {
+  background: var(--teal-dim);
+  border-color: var(--teal);
+  color: var(--teal);
+}
+
+/* Scale slider */
+.scale-wrap {
+  padding: 8px 0;
+}
+
+.scale-labels {
+  display: flex; justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.scale-label {
+  font-size: 0.75rem; color: var(--muted);
+}
+
+input[type="range"] {
+  width: 100%; height: 6px;
+  -webkit-appearance: none;
+  background: var(--border); border-radius: 99px;
+  outline: none; cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  background: var(--teal);
+  border: 3px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(29,78,216,0.3);
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+
+.scale-value {
+  text-align: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1.5rem; font-weight: 500;
+  color: var(--teal);
+  margin-top: 14px;
+}
+
+.scale-value-label {
+  font-size: 0.78rem; color: var(--muted);
+  text-align: center; margin-top: 4px;
+}
+
+/* Number input */
+input[type="number"] {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  color: var(--text);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1.3rem;
+  padding: 14px 18px;
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+input[type="number"]:focus {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px rgba(29,78,216,0.1);
+  background: #ffffff;
+}
+
+/* Q nav buttons */
+.q-nav {
+  display: flex; justify-content: space-between;
+  align-items: center; margin-top: 24px;
+}
+
+/* ── Loading panel ────────────────────────────────────────────────────────── */
+.loading-inner {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  min-height: 400px; text-align: center;
+}
+
+.dna-loader {
+  width: 72px; height: 72px;
+  position: relative; margin-bottom: 32px;
+}
+
+.dna-ring {
+  position: absolute; inset: 0;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  animation: spin 1.2s linear infinite;
+}
+
+.dna-ring:nth-child(1) {
+  border-top-color: var(--teal);
+}
+.dna-ring:nth-child(2) {
+  inset: 10px;
+  border-right-color: var(--teal-mid);
+  animation-duration: 1.8s;
+  animation-direction: reverse;
+}
+.dna-ring:nth-child(3) {
+  inset: 20px;
+  border-bottom-color: var(--purple);
+  animation-duration: 2.4s;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.loading-title {
+  font-family: 'DM Serif Display', serif;
+  font-size: 1.6rem; margin-bottom: 10px;
+}
+
+.loading-sub {
+  font-size: 0.85rem; color: var(--muted); margin-bottom: 28px;
+}
+
+.loading-steps {
+  list-style: none;
+  text-align: left; width: 260px;
+}
+
+.loading-step {
+  display: flex; align-items: center; gap: 12px;
+  padding: 8px 0;
+  font-size: 0.85rem; color: var(--muted);
+  transition: color 0.3s ease;
+}
+
+.loading-step.done { color: var(--teal); }
+.loading-step.active { color: var(--text); font-weight: 500; }
+
+.ls-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--border);
+  flex-shrink: 0;
+  transition: all 0.3s ease;
+}
+.loading-step.done .ls-dot { background: var(--teal); }
+.loading-step.active .ls-dot {
+  background: var(--teal);
+  box-shadow: 0 0 8px var(--teal);
+  animation: pulse-dot 1s ease-in-out infinite;
+}
+
+@keyframes pulse-dot {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.5); opacity: 0.7; }
+}
+
+/* ── Results panel ────────────────────────────────────────────────────────── */
+.result-hero {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 32px;
+  margin-bottom: 20px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.03);
+}
+
+.result-hero::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--teal), var(--purple));
+}
+
+.result-header {
+  display: flex; align-items: flex-start;
+  justify-content: space-between; gap: 20px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.result-disease {
+  font-family: 'DM Serif Display', serif;
+  font-size: clamp(1.4rem, 3vw, 2rem);
+  color: var(--text);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.urgency-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 14px; border-radius: 999px;
+  font-size: 0.72rem; font-weight: 600;
+  font-family: 'JetBrains Mono', monospace;
+  text-transform: uppercase; letter-spacing: 0.06em;
+  flex-shrink: 0;
+}
+
+.urgency-critical { background: var(--red-dim);   color: var(--red);   border: 1px solid rgba(225,29,72,0.2); }
+.urgency-high     { background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(217,119,6,0.2); }
+.urgency-moderate { background: #fef9c3;          color: #ca8a04;      border: 1px solid rgba(202,138,4,0.2); }
+.urgency-low      { background: var(--green-dim); color: var(--green); border: 1px solid rgba(22,163,74,0.2); }
+
+/* Confidence triple */
+.conf-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 12px; margin-bottom: 24px;
+}
+
+.conf-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 14px 16px; text-align: center;
+}
+
+.conf-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem; text-transform: uppercase;
+  letter-spacing: 0.08em; color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.conf-value {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1.4rem; font-weight: 600;
+  color: var(--teal);
+}
+
+.conf-bar { height: 4px; border-radius: 99px; background: var(--border); margin-top: 8px; }
+.conf-fill { height: 100%; border-radius: 99px;
+  background: linear-gradient(90deg, var(--teal-mid), var(--teal)); }
+
+/* Mode badge */
+.mode-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 12px; border-radius: 6px;
+  background: rgba(124,58,237,0.1);
+  border: 1px solid rgba(124,58,237,0.2);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.68rem; color: var(--purple);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  margin-bottom: 20px;
+}
+
+/* Result sections */
+.result-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 600px) { .result-grid { grid-template-columns: 1fr; } }
+
+.rcard {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 22px;
+  box-shadow: 0 4px 15px rgba(15, 23, 42, 0.02);
+}
+
+.rcard-full {
+  grid-column: 1 / -1;
+}
+
+.rcard-title {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 0.78rem; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.07em;
+  color: var(--muted); margin-bottom: 14px;
+}
+
+.rcard-title-icon {
+  width: 22px; height: 22px; border-radius: 6px;
+  display: grid; place-items: center;
+  font-size: 0.75rem; color: #fff;
+}
+
+.rcard p {
+  font-size: 0.9rem; color: var(--text);
+  line-height: 1.7;
+}
+
+/* Tag lists */
+.tag-list { display: flex; flex-wrap: wrap; gap: 7px; }
+
+.tag {
+  padding: 5px 12px; border-radius: 8px;
+  font-size: 0.8rem; font-weight: 500;
+}
+
+.tag-red    { background: var(--red-dim);   color: var(--red);   border: 1px solid rgba(225,29,72,0.2); }
+.tag-green  { background: var(--green-dim); color: var(--green); border: 1px solid rgba(22,163,74,0.2); }
+.tag-teal   { background: var(--teal-dim);  color: var(--teal);  border: 1px solid rgba(29,78,216,0.2); }
+.tag-dim    { background: var(--dim);       color: var(--text);  border: 1px solid var(--border); }
+
+/* Probability table */
+.prob-table { width: 100%; }
+
+.prob-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.prob-row:last-child { border-bottom: none; }
+.prob-row.top-result .prob-name { color: var(--teal); font-weight: 600; }
+
+.prob-name {
+  font-size: 0.85rem; color: var(--text);
+  width: 220px; flex-shrink: 0;
+}
+
+.prob-bar-wrap { flex: 1; height: 6px; background: var(--border); border-radius: 99px; }
+.prob-bar-fill { height: 100%; border-radius: 99px;
+  background: linear-gradient(90deg, var(--teal-mid), var(--teal));
+  transition: width 0.8s cubic-bezier(0.16, 1, 0.3, 1); }
+.prob-bar-fill.secondary { background: linear-gradient(90deg, var(--border-glow), var(--muted)); }
+
+.prob-pct {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem; color: var(--muted); font-weight: 500;
+  width: 42px; text-align: right; flex-shrink: 0;
+}
+
+/* Alternatives */
+.alt-grid { display: flex; flex-direction: column; gap: 10px; }
+
+.alt-item {
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 12px 16px;
+}
+
+.alt-rank {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem; color: var(--muted); font-weight: 600;
+  width: 24px;
+}
+
+.alt-name { font-size: 0.9rem; color: var(--text); font-weight: 500; flex: 1; padding: 0 12px; }
+
+.alt-conf {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.85rem; color: var(--muted); font-weight: 500;
+}
+
+/* Wikipedia link */
+.wiki-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  margin-top: 12px;
+  padding: 9px 18px;
+  border-radius: var(--r);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--teal);
+  font-size: 0.85rem; font-weight: 500;
+  cursor: pointer; text-decoration: none;
+  transition: all 0.2s ease;
+}
+.wiki-btn:hover { background: var(--teal-dim); border-color: var(--teal); }
+
+/* Disclaimer */
+.disclaimer {
+  background: rgba(217,119,6,0.08);
+  border: 1px solid rgba(217,119,6,0.2);
+  border-radius: var(--r);
+  padding: 16px 20px;
+  margin-top: 16px;
+  font-size: 0.85rem;
+  color: #b45309;
+  line-height: 1.6;
+  display: flex; gap: 10px;
+}
+
+/* Start over */
+.restart-btn {
+  display: flex; align-items: center; gap: 8px;
+  margin-top: 24px;
+  background: var(--surface); border: 1px solid var(--border);
+  color: var(--muted); border-radius: var(--r);
+  padding: 10px 20px; cursor: pointer;
+  font-family: 'DM Sans', sans-serif; font-weight: 500;
+  font-size: 0.9rem; transition: all 0.2s ease;
+}
+.restart-btn:hover { border-color: var(--text); color: var(--text); }
+
+/* ── Error toast ──────────────────────────────────────────────────────────── */
+.toast {
+  position: fixed; bottom: 28px; left: 50%;
+  transform: translateX(-50%) translateY(80px);
+  background: #fef2f2; border: 1px solid #fecdd3;
+  color: var(--red); border-radius: var(--r);
+  padding: 12px 24px; font-size: 0.85rem; font-weight: 500;
+  box-shadow: 0 4px 15px rgba(225, 29, 72, 0.1);
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 999; max-width: 400px; text-align: center;
+}
+.toast.show { transform: translateX(-50%) translateY(0); }
+
+/* ── Utility ──────────────────────────────────────────────────────────────── */
+.hidden { display: none !important; }
+.mt16 { margin-top: 16px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <header>
+    <div class="logo">
+      <div class="logo-mark">Dx</div>
+      <div class="logo-text">Derma<span>AI</span></div>
+    </div>
+  </header>
+
+  <div class="steps-nav" id="steps-nav">
+    <div class="step-item active" id="step-nav-1">
+      <div class="step-dot">01</div>
+      <div class="step-label">Upload</div>
+    </div>
+    <div class="step-line" id="line-1-2"></div>
+    <div class="step-item" id="step-nav-2">
+      <div class="step-dot">02</div>
+      <div class="step-label">History</div>
+    </div>
+    <div class="step-line" id="line-2-3"></div>
+    <div class="step-item" id="step-nav-3">
+      <div class="step-dot">03</div>
+      <div class="step-label">Analysis</div>
+    </div>
+    <div class="step-line" id="line-3-4"></div>
+    <div class="step-item" id="step-nav-4">
+      <div class="step-dot">04</div>
+      <div class="step-label">Results</div>
+    </div>
+  </div>
+
+  <div class="panel active" id="panel-1">
+    <h1 class="panel-title">DermaAI</h1>
+
+    <div class="upload-zone" id="upload-zone">
+      <div class="upload-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+      </div>
+      <h3>Drop your image here</h3>
+      <p>PNG, JPG, WEBP supported — or <span id="browse-link">browse files</span></p>
+      <input type="file" id="file-input" accept="image/*"/>
+    </div>
+
+    <div class="preview-wrap" id="preview-wrap">
+      <img id="preview-img" src="" alt="Preview"/>
+      <div class="preview-overlay">
+        <span class="preview-label">IMAGE LOADED</span>
+        <span class="preview-change" id="preview-change">Change image</span>
+      </div>
+    </div>
+
+    <div class="btn-actions">
+      <button class="btn btn-primary" id="btn-to-q" disabled>
+        Continue to Questionnaire
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+      <button class="btn btn-ghost" id="btn-skip-img">
+        Skip — symptom-only
+      </button>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-2">
+    <h1 class="panel-title">Clinical history</h1>
+
+    <div class="q-progress">
+      <div class="q-progress-bar">
+        <div class="q-progress-fill" id="q-progress-fill" style="width:0%"></div>
+      </div>
+      <div class="q-count" id="q-count">1 / 7</div>
+    </div>
+
+    <div id="q-container"></div>
+
+    <div class="q-nav">
+      <button class="btn btn-ghost" id="btn-q-back">← Back</button>
+      <button class="btn btn-primary" id="btn-q-next">Next →</button>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-3">
+    <div class="loading-inner">
+      <div class="dna-loader">
+        <div class="dna-ring"></div>
+        <div class="dna-ring"></div>
+        <div class="dna-ring"></div>
+      </div>
+      <div class="loading-title">Analysing…</div>
+      <div class="loading-sub">Running CNN + LSTM fusion model</div>
+      <ul class="loading-steps" id="loading-steps">
+        <li class="loading-step" id="ls-1"><div class="ls-dot"></div> Preprocessing image</li>
+        <li class="loading-step" id="ls-2"><div class="ls-dot"></div> Running ResNet18 CNN</li>
+        <li class="loading-step" id="ls-3"><div class="ls-dot"></div> Analysing symptom sequence</li>
+        <li class="loading-step" id="ls-4"><div class="ls-dot"></div> Fusing CNN + LSTM outputs</li>
+        <li class="loading-step" id="ls-5"><div class="ls-dot"></div> Retrieving medical knowledge</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-4">
+    <div id="results-inner"></div>
+    <button class="restart-btn" id="btn-restart">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.74"/></svg>
+      Start new analysis
+    </button>
+  </div>
+
+</div><div class="toast" id="toast"></div>
+
+<script>
+/* ─────────────────────────────────────────────────────────────────────────── */
+/* CONFIG                                                                       */
+/* ─────────────────────────────────────────────────────────────────────────── */
+const API_BASE = 'http://127.0.0.1:5000';  // ← Change to your Flask server URL
+
+/* ─────────────────────────────────────────────────────────────────────────── */
+/* STATE                                                                        */
+/* ─────────────────────────────────────────────────────────────────────────── */
+let selectedFile = null;
+let currentQ = 0;
+let answers = {};
+
+const QUESTIONS = [
+  {
+    id: 'pain',
+    type: 'scale',
+    text: 'How would you rate the pain at or around the lesion?',
+    note: 'Pain above 3/5 is a clinical yellow flag for active inflammation or invasive growth.',
+    min: 0, max: 5,
+    labels: ['No pain at all', 'Moderate', 'Severe / constant'],
+    valueLabels: ['None','Very mild','Mild','Moderate','Strong','Severe'],
+  },
+  {
+    id: 'itching',
+    type: 'boolean',
+    text: 'Is the lesion persistently itchy?',
+    note: 'Chronic itching is associated with actinic keratosis and early-stage melanoma.',
+  },
+  {
+    id: 'bleeding',
+    type: 'boolean',
+    text: 'Has the lesion bled spontaneously (without scratching or trauma)?',
+    note: 'Spontaneous bleeding is one of the strongest single predictors of malignancy.',
+  },
+  {
+    id: 'duration_weeks',
+    type: 'number',
+    text: 'How many weeks has this lesion been present?',
+    note: 'Lesions present for more than 8 weeks without healing warrant clinical evaluation.',
+    min: 0, max: 520, placeholder: 'e.g. 12',
+  },
+  {
+    id: 'growth_speed',
+    type: 'scale',
+    text: 'How quickly has the lesion been changing in size?',
+    note: "Rapid growth (score ≥ 2) is the ABCDE 'E' (Evolution) criterion — a key melanoma red flag.",
+    min: 0, max: 3,
+    labels: ['Static / no change', 'Moderate', 'Rapid growth'],
+    valueLabels: ['No change','Slow (months)','Noticeable (weeks)','Rapid (days)'],
+  },
+  {
+    id: 'family_history',
+    type: 'boolean',
+    text: 'Does anyone in your immediate family have a history of skin cancer or melanoma?',
+    note: 'A positive family history raises melanoma risk by 2–3×.',
+  },
+  {
+    id: 'color_change',
+    type: 'boolean',
+    text: 'Has the lesion recently changed colour, or does it contain multiple colours?',
+    note: "Colour change is the 'C' in the ABCDE melanoma criteria — a significant diagnostic marker.",
+  },
+];
+
+/* ─────────────────────────────────────────────────────────────────────────── */
+/* HELPERS                                                                      */
+/* ─────────────────────────────────────────────────────────────────────────── */
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 4000);
+}
+
+function goToPanel(n) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById(`panel-${n}`).classList.add('active');
+  // update steps nav
+  for (let i = 1; i <= 4; i++) {
+    const item = document.getElementById(`step-nav-${i}`);
+    item.classList.remove('active', 'done');
+    if (i < n)  item.classList.add('done');
+    if (i === n) item.classList.add('active');
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* ─────────────────────────────────────────────────────────────────────────── */
+/* PANEL 1 — UPLOAD                                                             */
+/* ─────────────────────────────────────────────────────────────────────────── */
+const zone     = document.getElementById('upload-zone');
+const fileIn   = document.getElementById('file-input');
+const prevWrap = document.getElementById('preview-wrap');
+const prevImg  = document.getElementById('preview-img');
+const btnToQ   = document.getElementById('btn-to-q');
+
+function handleFile(file) {
+  if (!file || !file.type.startsWith('image/')) {
+    showToast('Please select an image file (PNG, JPG, WEBP).');
+    return;
+  }
+  selectedFile = file;
+  const url = URL.createObjectURL(file);
+  prevImg.src = url;
+  prevWrap.style.display = 'block';
+  zone.style.display = 'none';
+  btnToQ.disabled = false;
+}
+
+zone.addEventListener('click', () => fileIn.click());
+document.getElementById('browse-link').addEventListener('click', e => { e.stopPropagation(); fileIn.click(); });
+fileIn.addEventListener('change', e => handleFile(e.target.files[0]));
+
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+zone.addEventListener('drop', e => {
+  e.preventDefault(); zone.classList.remove('drag-over');
+  handleFile(e.dataTransfer.files[0]);
+});
+
+document.getElementById('preview-change').addEventListener('click', () => {
+  selectedFile = null;
+  prevWrap.style.display = 'none';
+  zone.style.display = '';
+  btnToQ.disabled = true;
+  fileIn.value = '';
+});
+
+btnToQ.addEventListener('click', () => {
+  currentQ = 0; renderQuestion();
+  goToPanel(2);
+});
+
+document.getElementById('btn-skip-img').addEventListener('click', () => {
+  selectedFile = null;
+  currentQ = 0; renderQuestion();
+  goToPanel(2);
+});
+
+/* ─────────────────────────────────────────────────────────────────────────── */
+/* PANEL 2 — QUESTIONNAIRE                                                     */
+/* ─────────────────────────────────────────────────────────────────────────── */
+function renderQuestion() {
+  const q = QUESTIONS[currentQ];
+  const fill = Math.round((currentQ / QUESTIONS.length) * 100);
+  document.getElementById('q-progress-fill').style.width = fill + '%';
+  document.getElementById('q-count').textContent = `${currentQ + 1} / ${QUESTIONS.length}`;
+  document.getElementById('btn-q-back').textContent = currentQ === 0 ? '← Upload' : '← Back';
+  document.getElementById('btn-q-next').textContent =
+    currentQ === QUESTIONS.length - 1 ? 'Analyse →' : 'Next →';
+
+  const saved = answers[q.id];
+  let inputHTML = '';
+
+  if (q.type === 'boolean') {
+    const yesSelected = saved === 1 ? 'selected' : '';
+    const noSelected  = saved === 0 ? 'selected' : '';
+    inputHTML = `
+      <div class="toggle-group">
+        <button class="toggle-btn ${noSelected}"  data-val="0">✕ No</button>
+        <button class="toggle-btn ${yesSelected}" data-val="1">✓ Yes</button>
+      </div>`;
+  } else if (q.type === 'scale') {
+    const val = saved !== undefined ? saved : Math.round((q.min + q.max) / 2);
+    const labelIdx = Math.round((val - q.min) / (q.max - q.min) * (q.valueLabels.length - 1));
+    inputHTML = `
+      <div class="scale-wrap">
+        <div class="scale-labels">
+          ${q.labels.map(l => `<span class="scale-label">${l}</span>`).join('')}
+        </div>
+        <input type="range" id="q-range" min="${q.min}" max="${q.max}" value="${val}" step="1"/>
+        <div class="scale-value" id="scale-val">${val}</div>
+        <div class="scale-value-label" id="scale-label">${q.valueLabels[labelIdx]}</div>
+      </div>`;
+  } else if (q.type === 'number') {
+    inputHTML = `
+      <input type="number" id="q-number" min="${q.min}" max="${q.max}"
+        placeholder="${q.placeholder}" value="${saved !== undefined ? saved : ''}"
+        style="max-width:220px"/>`;
+  }
+
+  document.getElementById('q-container').innerHTML = `
+    <div class="q-card">
+      <div class="q-number">QUESTION ${currentQ + 1} OF ${QUESTIONS.length}</div>
+      <div class="q-text">${q.text}</div>
+      <div class="q-note">${q.note}</div>
+      ${inputHTML}
+    </div>`;
+
+  // Wire up events
+  if (q.type === 'boolean') {
+    document.querySelectorAll('.toggle-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+      });
+    });
+  } else if (q.type === 'scale') {
+    const rangeEl = document.getElementById('q-range');
+    const valEl   = document.getElementById('scale-val');
+    const lblEl   = document.getElementById('scale-label');
+    rangeEl.addEventListener('input', () => {
+      const v = parseInt(rangeEl.value);
+      valEl.textContent = v;
+      const li = Math.round((v - q.min) / (q.max - q.min) * (q.valueLabels.length - 1));
+      lblEl.textContent = q.valueLabels[li];
+    });
+  }
+}
+
+function collectAnswer() {
+  const q = QUESTIONS[currentQ];
+  if (q.type === 'boolean') {
+    const sel = document.querySelector('.toggle-btn.selected');
+    if (!sel) { showToast('Please select Yes or No.'); return false; }
+    answers[q.id] = parseInt(sel.dataset.val);
+  } else if (q.type === 'scale') {
+    answers[q.id] = parseInt(document.getElementById('q-range').value);
+  } else if (q.type === 'number') {
+    const v = document.getElementById('q-number').value;
+    if (v === '') { showToast('Please enter a number.'); return false; }
+    answers[q.id] = parseInt(v);
+  }
+  return true;
+}
+
+document.getElementById('btn-q-next').addEventListener('click', async () => {
+  if (!collectAnswer()) return;
+  if (currentQ < QUESTIONS.length - 1) {
+    currentQ++;
+    renderQuestion();
+  } else {
+    await runAnalysis();
+  }
+});
+
+document.getElementById('btn-q-back').addEventListener('click', () => {
+  if (currentQ === 0) { goToPanel(1); return; }
+  currentQ--;
+  renderQuestion();
+});
+
+/* ─────────────────────────────────────────────────────────────────────────── */
+/* PANEL 3 — LOADING + API CALL                                                */
+/* ─────────────────────────────────────────────────────────────────────────── */
+function animateLoadingSteps() {
+  const steps = [1,2,3,4,5];
+  const delays = [0, 400, 900, 1500, 2200];
+  steps.forEach((n, i) => {
+    setTimeout(() => {
+      // mark previous as done
+      if (i > 0) {
+        document.getElementById(`ls-${n-1}`).classList.remove('active');
+        document.getElementById(`ls-${n-1}`).classList.add('done');
+      }
+      document.getElementById(`ls-${n}`).classList.add('active');
+    }, delays[i]);
+  });
+}
+
+async function runAnalysis() {
+  goToPanel(3);
+  animateLoadingSteps();
+
+  // Small delay so animation is visible
+  await new Promise(r => setTimeout(r, 600));
+
+try {
+    let result;
+
+    // CASE 1: Full Multimodal (Both image and questionnaire exist)
+    if (selectedFile && Object.keys(answers).length > 0) {
+      const fd = new FormData();
+      fd.append('image', selectedFile);
+      
+      // Append each questionnaire key-value pair to the form data
+      Object.entries(answers).forEach(([k, v]) => {
+        fd.append(k, v);
+      });
+
+      const res = await fetch(`${API_BASE}/api/predict/full`, { 
+        method: 'POST', 
+        body: fd 
+      });
+      result = await res.json();
+    } 
+    // CASE 2: Image Only
+    else if (selectedFile) {
+      const fd = new FormData();
+      fd.append('image', selectedFile);
+
+      const res = await fetch(`${API_BASE}/api/predict`, { 
+        method: 'POST', 
+        body: fd 
+      });
+      result = await res.json();
+    } 
+    // CASE 3: Questionnaire Only (Symptom-only skip path)
+    else {
+      const res = await fetch(`${API_BASE}/api/questionnaire`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ answers }) // Matches _parse_answers() JSON parsing logic
+      });
+      result = await res.json();
+    }
+
+    if (!result.success) throw new Error(result.error || 'Analysis failed');
+
+    // Render results dynamically into the DOM using your preset functions
+    renderResults(result);
+    goToPanel(4);
+
+  } catch (err) {
+    console.error('API Error:', err.message);
+    showToast(`Error: ${err.message}. Showing demo fallback data.`);
+    
+    // Smooth fallback to your preset DEMO_RESULT if server is down
+    await new Promise(r => setTimeout(r, 800));
+    renderResults(DEMO_RESULT);
+    goToPanel(4);
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────── */
+/* PANEL 4 — RESULTS                                                           */
+/* ─────────────────────────────────────────────────────────────────────────── */
+function urgencyClass(u) {
+  if (!u) return 'urgency-low';
+  const l = u.toLowerCase();
+  if (l.includes('critical')) return 'urgency-critical';
+  if (l.includes('high'))     return 'urgency-high';
+  if (l.includes('moderate')) return 'urgency-moderate';
+  return 'urgency-low';
+}
+
+function pct(v) { return Math.round(v * 100); }
+
+function renderResults(r) {
+  const pred    = r.primary_prediction || {};
+  const disease = r.disease            || {};
+  const conf    = r.confidence         || {};
+  const alts    = r.alternatives       || [];
+  const probs   = r.probability_table  || [];
+  const mode    = r.mode               || 'multimodal';
+
+  const modeLabel = { multimodal: '◈ CNN + LSTM Fusion', image_only: '◈ Image / CNN Only', symptom_only: '◈ Symptom / LSTM Only' };
+
+  const redFlagsHTML = (r.red_flags || []).map(f =>
+    `<span class="tag tag-red">${f}</span>`).join('');
+
+  const matchedHTML = (r.matched_red_flags || []).length
+    ? `<div class="rcard rcard-full">
+         <div class="rcard-title"><div class="rcard-title-icon" style="background:var(--red-dim)">🚨</div>MATCHED RED FLAGS FROM YOUR SYMPTOMS</div>
+         <div class="tag-list">${(r.matched_red_flags).map(f => `<span class="tag tag-red">${f}</span>`).join('')}</div>
+       </div>`
+    : '';
+
+  const treatHTML = (r.treatment_options || []).map(t =>
+    `<span class="tag tag-teal">${t}</span>`).join('');
+
+  const riskHTML = (r.risk_factors || []).map(f =>
+    `<span class="tag tag-dim">${f}</span>`).join('');
+
+  const altsHTML = alts.map(a => `
+    <div class="alt-item">
+      <span class="alt-rank">#${a.rank}</span>
+      <span class="alt-name">${a.full_name}</span>
+      <span class="urgency-pill ${urgencyClass(a.urgency)}">${(a.urgency||'').split('–')[0].trim()}</span>
+      <span class="alt-conf">${pct(a.fused_confidence)}%</span>
+    </div>`).join('');
+
+  const probsHTML = probs.map((p, i) => `
+    <div class="prob-row ${i === 0 ? 'top-result' : ''}">
+      <span class="prob-name">${p.name}</span>
+      <div class="prob-bar-wrap">
+        <div class="prob-bar-fill ${i > 0 ? 'secondary' : ''}"
+             style="width:${pct(p.fused)}%"></div>
+      </div>
+      <span class="prob-pct">${pct(p.fused)}%</span>
+    </div>`).join('');
+
+  const wikiHTML = disease.wikipedia_url
+    ? `<a class="wiki-btn" href="${disease.wikipedia_url}" target="_blank" rel="noopener">
+         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+         Wikipedia — ${disease.full_name}
+       </a>`
+    : '';
+
+  document.getElementById('results-inner').innerHTML = `
+
+    <div class="result-hero">
+      <div class="mode-badge">${modeLabel[mode] || mode}</div>
+      <div class="result-header">
+        <div class="result-disease">${pred.full_name || disease.full_name || '—'}</div>
+        <span class="urgency-pill ${urgencyClass(r.urgency)}">${(r.urgency||'—').toUpperCase()}</span>
+      </div>
+
+      <div class="conf-grid">
+        <div class="conf-card">
+          <div class="conf-label">CNN Image</div>
+          <div class="conf-value">${pct(conf.cnn || 0)}%</div>
+          <div class="conf-bar"><div class="conf-fill" style="width:${pct(conf.cnn||0)}%"></div></div>
+        </div>
+        <div class="conf-card">
+          <div class="conf-label">Symptom Risk</div>
+          <div class="conf-value">${pct(conf.symptom_risk || 0)}%</div>
+          <div class="conf-bar"><div class="conf-fill" style="width:${pct(conf.symptom_risk||0)}%"></div></div>
+        </div>
+        <div class="conf-card">
+          <div class="conf-label">Fused Score</div>
+          <div class="conf-value">${pct(conf.fused || pred.fused_confidence || 0)}%</div>
+          <div class="conf-bar"><div class="conf-fill" style="width:${pct(conf.fused||pred.fused_confidence||0)}%"></div></div>
+        </div>
+      </div>
+
+      <p style="font-size:0.9rem;color:var(--muted);line-height:1.7;">Specialist referral: <strong style="color:var(--text)">${r.specialist || '—'}</strong></p>
+      ${disease.icd10 ? `<p style="font-size:0.78rem;color:var(--muted);margin-top:4px;font-family:'JetBrains Mono',monospace">ICD-10: ${disease.icd10}</p>` : ''}
+      ${wikiHTML}
+    </div>
+
+    <div class="rcard rcard-full mt16">
+      <div class="rcard-title"><div class="rcard-title-icon" style="background:var(--teal-mid)">📋</div>CLINICAL OVERVIEW</div>
+      <p>${r.overview || '—'}</p>
+    </div>
+
+    <div class="result-grid mt16">
+
+      <div class="rcard">
+        <div class="rcard-title"><div class="rcard-title-icon" style="background:var(--red-mid)">🚩</div>RED FLAGS</div>
+        <div class="tag-list">${redFlagsHTML || '<span class="tag tag-dim">None listed</span>'}</div>
+      </div>
+
+      <div class="rcard">
+        <div class="rcard-title"><div class="rcard-title-icon" style="background:var(--amber-mid)">⚠️</div>RISK FACTORS</div>
+        <div class="tag-list">${riskHTML || '<span class="tag tag-dim">None listed</span>'}</div>
+      </div>
+
+      ${matchedHTML}
+
+      <div class="rcard rcard-full">
+        <div class="rcard-title"><div class="rcard-title-icon" style="background:var(--green-mid)">💊</div>TREATMENT OPTIONS</div>
+        <div class="tag-list">${treatHTML || '<span class="tag tag-dim">Consult specialist</span>'}</div>
+      </div>
+    </div>
+
+    <div class="rcard mt16">
+      <div class="rcard-title"><div class="rcard-title-icon" style="background:var(--muted)">📊</div>FULL PROBABILITY BREAKDOWN</div>
+      <div class="prob-table">${probsHTML}</div>
+    </div>
+
+    ${alts.length ? `
+    <div class="rcard mt16">
+      <div class="rcard-title"><div class="rcard-title-icon" style="background:var(--muted)">🔀</div>DIFFERENTIAL DIAGNOSES</div>
+      <div class="alt-grid">${altsHTML}</div>
+    </div>` : ''}
+
+    <div class="disclaimer mt16">
+      <span>⚠️</span>
+      <span>This is an AI-assisted analysis for research and educational purposes only. It does <strong>not</strong> replace examination or diagnosis by a qualified medical professional. If you have concerns about a skin lesion, please consult a dermatologist promptly.</span>
+    </div>
+  `;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────── */
+/* RESTART                                                                      */
+/* ─────────────────────────────────────────────────────────────────────────── */
+document.getElementById('btn-restart').addEventListener('click', () => {
+  selectedFile = null; answers = {}; currentQ = 0;
+  prevWrap.style.display = 'none';
+  zone.style.display = '';
+  btnToQ.disabled = true;
+  fileIn.value = '';
+  // reset loading steps
+  for (let i = 1; i <= 5; i++) {
+    const el = document.getElementById(`ls-${i}`);
+    if (el) { el.classList.remove('active','done'); }
+  }
+  goToPanel(1);
+});
+
+/* ─────────────────────────────────────────────────────────────────────────── */
+/* DEMO RESULT (shown when backend is offline)                                  */
+/* ─────────────────────────────────────────────────────────────────────────── */
+const DEMO_RESULT = {
+  success: true,
+  mode: 'multimodal',
+  primary_prediction: { rank: 1, key: 'mel', full_name: 'Melanoma', fused_confidence: 0.712 },
+  disease: { key: 'mel', full_name: 'Melanoma', icd10: 'C43', wikipedia_url: 'https://en.wikipedia.org/wiki/Melanoma' },
+  confidence: { cnn: 0.68, symptom_risk: 0.76, fused: 0.712 },
+  urgency: 'critical',
+  specialist: 'Dermatologist / Oncologist – URGENT referral',
+  overview: 'Melanoma is the most dangerous form of skin cancer. It develops in melanocytes and can spread rapidly to other organs. Early detection is critical — survival rates drop sharply with later-stage diagnosis. Evaluated using the ABCDE criteria: Asymmetry, Border, Colour, Diameter, Evolution.',
+  red_flags: ['Asymmetrical mole or lesion', 'Irregular, ragged, or blurred border', 'Multiple colours within the same lesion', 'Diameter greater than 6 mm', 'Evolving size, shape, or colour', 'Bleeding, itching, or ulceration'],
+  matched_red_flags: ['Bleeding, itching, or ulceration', 'Evolving size, shape, or colour'],
+  treatment_options: ['Surgical excision with wide margins', 'Sentinel lymph node biopsy', 'Immunotherapy: pembrolizumab / nivolumab', 'Targeted therapy: BRAF/MEK inhibitors', 'Radiation therapy for metastatic disease'],
+  risk_factors: ['UV / sunburn exposure', 'Family history of melanoma', 'Multiple atypical moles', 'Fair skin, blue/green eyes', 'Weakened immune system'],
+  alternatives: [
+    { rank: 2, key: 'bcc', full_name: 'Basal Cell Carcinoma', fused_confidence: 0.143, urgency: 'high' },
+    { rank: 3, key: 'akiec', full_name: 'Actinic Keratoses', fused_confidence: 0.089, urgency: 'moderate' },
+  ],
+  probability_table: [
+    { class: 'mel',   name: 'Melanoma',                      cnn: 0.68, symptom_risk: 0.76, fused: 0.712 },
+    { class: 'bcc',   name: 'Basal Cell Carcinoma',          cnn: 0.15, symptom_risk: 0.14, fused: 0.143 },
+    { class: 'akiec', name: 'Actinic Keratoses',             cnn: 0.08, symptom_risk: 0.06, fused: 0.072 },
+    { class: 'nv',    name: 'Melanocytic Nevi',              cnn: 0.04, symptom_risk: 0.02, fused: 0.032 },
+    { class: 'bkl',   name: 'Benign Keratosis-like Lesions', cnn: 0.03, symptom_risk: 0.01, fused: 0.022 },
+    { class: 'df',    name: 'Dermatofibroma',                cnn: 0.01, symptom_risk: 0.00, fused: 0.012 },
+    { class: 'vasc',  name: 'Vascular Lesions',              cnn: 0.01, symptom_risk: 0.01, fused: 0.007 },
+  ],
+  disclaimer: "This analysis is AI-generated and must NOT replace professional medical advice.",
+};
+</script>
+</body>
+</html>
