@@ -36,7 +36,7 @@ pip install -r requirements.txt
 python app.py
 ```
 
-Then open http://localhost:5000
+Then open `http://localhost:5000`
 
 ## 🐳 Run with Docker
 
@@ -45,7 +45,7 @@ docker build -t dermai .
 docker run -p 7860:7860 dermai
 ```
 
-Then open http://localhost:7860
+Then open `http://localhost:7860`
 
 ## 📦 Note on model files
 
