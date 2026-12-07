@@ -4,7 +4,9 @@ DermAI is a Flask web application that analyses a skin lesion by combining three
 
 ## 🚀 Live Demo
 
-Try it live: **https://huggingface.co/spaces/surbhipandey2003/DermAI**
+Try it live: [https://surbhipandey2003-dermai.hf.space](https://surbhipandey2003-dermai.hf.space)
+
+> ⏳ If the app is sleeping, open the link and wait about 1 minute for it to restart.
 
 ## ✨ Features
 
@@ -27,15 +29,27 @@ Python · Flask · PyTorch · torchvision · Pillow · scikit-learn · Docker
 
 ## 💻 Run locally
 
-bash
+```bash
+git clone https://github.com/surbhipandey2003/DermAI.git
+cd DermAI
 pip install -r requirements.txt
 python app.py
-# open http://localhost:5000
+```
 
+Then open http://localhost:5000
+
+## 🐳 Run with Docker
+
+```bash
+docker build -t dermai .
+docker run -p 7860:7860 dermai
+```
+
+Then open http://localhost:7860
 
 ## 📦 Note on model files
 
-The trained image model (skin_cancer_resnet18.pth, ~43 MB) is not stored here because GitHub's browser upload limit is 25 MB. The full running version, including the model, is deployed on the [Hugging Face Space](https://huggingface.co/spaces/surbhipandey2003/DermAI).
+The trained image model (`skin_cancer_resnet18.pth`, ~43 MB) is not stored in this repository because of GitHub's 25 MB browser upload limit. The full version with the model is available in the [Hugging Face Space files](https://huggingface.co/spaces/surbhipandey2003/DermAI/tree/main). Download the file from there and place it in the project folder to run locally.
 
 ## ⚠️ Disclaimer
 
